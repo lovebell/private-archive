@@ -159,8 +159,6 @@ Resend 发送尝试由 D1 原子计数，默认每个 UTC 日最多 30 封。超
 
 ---
 
-<img width="1060" height="1894" alt="image" src="https://github.com/user-attachments/assets/6d61d03a-f896-469c-98a8-a04693fc41ef" />
-
 
 <a id="english"></a>
 
