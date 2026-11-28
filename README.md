@@ -2,7 +2,7 @@
 
 [English](#english) · [中文](#私语档案)
 
-**私语档案**是一个部署在 Cloudflare Pages Functions 与 D1 上的私密卡片/留言板。卡片正文在浏览器中使用 AES-GCM 加密；服务端和数据库只保存密文及必要的密钥包装材料，不能直接读取正文。
+**私语档案**是一个部署在 Cloudflare Pages Functions 与 D1 上的私密卡片/留言板。卡片正文在浏览器中使用 AES-GCM 进行端到端加密；服务端和数据库只保存密文及必要的密钥包装材料，不能直接读取正文。
 
 > 本项目不是端到端加密即时通信工具，也不替代密码管理器。请在创建后立即、安全地保存访问编号、查询密码和编辑密码。
 
@@ -166,7 +166,7 @@ Resend 发送尝试由 D1 原子计数，默认每个 UTC 日最多 30 封。超
 
 [中文](#私语档案) · [English](#english)
 
-**Private Archive** is a private-card and message board built with Cloudflare Pages Functions and D1. Card bodies are encrypted in the browser with AES-GCM. The server and database store ciphertext and the minimum required key-wrapping material only; they cannot directly read card bodies.
+**Private Archive** is a private-card and message board built with Cloudflare Pages Functions and D1. Card bodies are end-to-end encrypted in the browser with AES-GCM. The server and database store ciphertext and the minimum required key-wrapping material only; they cannot directly read card bodies.
 
 > This project is not an end-to-end encrypted messenger and is not a replacement for a password manager. Securely save the card ID, access password, and edit password immediately after creation.
 
