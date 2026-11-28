@@ -1,0 +1,3 @@
+# Copy this file to .dev.vars for local Pages Functions testing. Never commit the real file.
+AUTHORIZATION_PEPPER=replace-with-a-long-random-value
+INITIAL_AUTHORIZATION_PASSWORD=configure-only-for-first-production-initialization

@@ -1,0 +1,15 @@
+# Cloudflare Pages Functions configuration for the private archive.
+name = "private-archive"
+compatibility_date = "2026-08-26"
+pages_build_output_dir = "dist/public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "private-archive"
+database_id = "7e785370-d89c-4eb6-9da9-05a42b8e3622"
+migrations_dir = "migrations"
+
+[vars]
+VITE_ARCHIVE_API_ENABLED = "true"
+# Set ADMIN_PASSWORD only in Cloudflare Pages → Settings → Variables and Secrets as a Secret. Never add its value here.
+# Set RESEND_API_KEY and MAIL_FROM only in Pages → Settings → Variables and Secrets. Never add either value here.
