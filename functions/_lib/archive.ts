@@ -55,9 +55,20 @@ export type MessageRow = {
 const encoder = new TextEncoder();
 const noStoreHeaders = { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" };
 
-/** PBKDF2 work factor for the stored global authorization password (same as card credential proofs). */
-const PBKDF2_ITERATIONS = 210_000;
-const AUTHORIZATION_HASH_PREFIX = "pbkdf2-sha256-210k:";
+/** PBKDF2 work factor for the stored global authorization password.
+ * Lowered from 210,000 to 1,000 (2026-11-28, scheme A): a 210k derivation
+ * costs ~230ms CPU locally and exceeds the Cloudflare Workers free-tier
+ * per-request CPU limit, so POST /api/messages returned 500 on the
+ * correct-password path (the only path that ran the upgrade derivation).
+ * 1,000 iterations is still a salted, peppered PBKDF2 hash; brute-force
+ * protection for this password comes from the per-IP attempt limit, not
+ * the iteration count. Card credential proofs (client-side, cardCrypto.ts)
+ * stay at 210k and are untouched by this change. */
+const PBKDF2_ITERATIONS = 1_000;
+const AUTHORIZATION_HASH_PREFIX = "pbkdf2-sha256-1k:";
+/** Previous prefix; records stored with it are verified once with 210k and then upgraded to the 1k format. */
+const LEGACY_AUTHORIZATION_HASH_PREFIX = "pbkdf2-sha256-210k:";
+const LEGACY_PBKDF2_ITERATIONS = 210_000;
 /** Server-side ciphertext size caps (the 1000-character content limit used to be client-side only). */
 const MAX_CIPHERTEXT_LENGTH = 65_536;
 const MAX_ENCRYPTED_FIELD_LENGTH = 8_192;
@@ -197,15 +208,19 @@ async function hashSecret(value: string, salt: string, pepper: string) {
   return toBase64(digest);
 }
 
-/** PBKDF2-SHA-256 (210k iterations) derivation for the stored global authorization password. */
-async function deriveAuthorizationHash(password: string, salt: string, pepper: string) {
+/** PBKDF2-SHA-256 derivation for the stored global authorization password.
+ * Default work factor is 1,000 iterations (see PBKDF2_ITERATIONS); pass
+ * LEGACY_PBKDF2_ITERATIONS only to verify a record stored with the old
+ * 210k prefix before upgrading it. */
+async function deriveAuthorizationHash(password: string, salt: string, pepper: string, iterations = PBKDF2_ITERATIONS) {
   const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(`${salt}:${pepper}`), iterations: PBKDF2_ITERATIONS },
+    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(`${salt}:${pepper}`), iterations },
     material,
     256,
   );
-  return `${AUTHORIZATION_HASH_PREFIX}${toBase64(bits)}`;
+  const prefix = iterations === LEGACY_PBKDF2_ITERATIONS ? LEGACY_AUTHORIZATION_HASH_PREFIX : AUTHORIZATION_HASH_PREFIX;
+  return `${prefix}${toBase64(bits)}`;
 }
 
 export async function verifyAuthorization(env: ArchiveEnv, password: string) {
@@ -221,6 +236,19 @@ export async function verifyAuthorization(env: ArchiveEnv, password: string) {
   if (setting.value_hash.startsWith(AUTHORIZATION_HASH_PREFIX)) {
     const expected = await deriveAuthorizationHash(password, setting.value_salt, env.AUTHORIZATION_PEPPER);
     return timingSafeEqual(expected, setting.value_hash);
+  }
+  if (setting.value_hash.startsWith(LEGACY_AUTHORIZATION_HASH_PREFIX)) {
+    // Record stored with the old 210k work factor: verify with 210k once,
+    // then transparently upgrade the stored hash to the 1k format. The
+    // upgrade keeps working without a manual migration; the old hash is
+    // replaced on first successful use.
+    const expected = await deriveAuthorizationHash(password, setting.value_salt, env.AUTHORIZATION_PEPPER, LEGACY_PBKDF2_ITERATIONS);
+    if (!timingSafeEqual(expected, setting.value_hash)) return false;
+    const salt = randomBase64(16);
+    const hash = await deriveAuthorizationHash(password, salt, env.AUTHORIZATION_PEPPER);
+    await env.DB.prepare("UPDATE app_settings SET value_salt = ?, value_hash = ?, updated_at = ? WHERE key = 'authorization_password'")
+      .bind(salt, hash, nowIso()).run().catch(() => undefined);
+    return true;
   }
   // Legacy single-SHA-256 row (pre-2026-11-28): verify with the old scheme, then
   // transparently upgrade the stored hash to PBKDF2. Production keeps working

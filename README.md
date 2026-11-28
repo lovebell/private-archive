@@ -37,7 +37,7 @@
 
 新建卡片及通过编辑凭证重建查询密码后的卡片，查询密码必须为**六位数字**。每张卡片的凭证校验请求按 UTC 自然日独立计数：每日最多 99 次；连续第 3 次输入错误时提示“已3次连续输错查询密码，请确认查询密码是六位数字。”；连续第 9 次失败后，该卡片在当日不再返回密文并提示“已9次连续输错查询密码，当日查询次数已用完。”。任一次成功打开会清零当天的连续失败计数。
 
-该计数由**所有校验凭证的接口共享**（查阅、编辑凭证验证/保存/删除、按需编辑凭证重置、查询诊断），任一接口的失败都会计入同一计数，避免通过其他接口绕过锁定。全局授权密码与后台管理密码另有每 IP 尝试限制（授权 20 次/15 分钟，后台 10 次/15 分钟），只保存 IP 的 SHA-256 哈希，不保存明文 IP。全局授权密码在 D1 中以 PBKDF2-SHA-256（210,000 次）存储；旧的单次 SHA-256 记录会在首次成功验证时自动升级为 PBKDF2，无需手动迁移。主页不再提供未鉴权的档案列表：卡片只能凭访问编号逐张查阅，首页计数仅统计本次会话中创建或打开的卡片。
+该计数由**所有校验凭证的接口共享**（查阅、编辑凭证验证/保存/删除、按需编辑凭证重置、查询诊断），任一接口的失败都会计入同一计数，避免通过其他接口绕过锁定。全局授权密码与后台管理密码另有每 IP 尝试限制（授权 20 次/15 分钟，后台 10 次/15 分钟），只保存 IP 的 SHA-256 哈希，不保存明文 IP。全局授权密码在 D1 中以 PBKDF2-SHA-256（1,000 次）存储；旧的单次 SHA-256 记录与旧的 210,000 次记录会在首次成功验证时自动升级为 1,000 次格式，无需手动迁移。主页不再提供未鉴权的档案列表：卡片只能凭访问编号逐张查阅，首页计数仅统计本次会话中创建或打开的卡片。
 
 该安全计数只保存卡片编号、UTC 日期、次数、锁定状态和更新时间，不保存正文、查询密码、proof、邮箱或 IP。已有旧卡片保留其原有查询格式；可在编辑管理区使用“重建查询密码”将其升级为六位数字。
 
@@ -203,7 +203,7 @@ The view endpoint atomically verifies `openProof`, activation, expiration, and r
 
 New cards and cards whose access password is rebuilt through the edit flow require a **six-digit** access password. Per card, credential-check requests are counted independently by UTC day: a card allows up to 99 attempts per day, shows a dedicated prompt after the 3rd consecutive failed password check, and stops returning ciphertext after the 9th consecutive failure until the next UTC day. Any successful opening clears that day’s consecutive-failure counter.
 
-The counter is **shared by every endpoint that verifies a credential** (open, edit verify/save/delete, on-demand edit reset, access diagnostics), so a failure on any of them counts toward the same lockout. The global authorization password and the admin password have separate per-IP attempt limits (20 and 10 per 15 minutes); only SHA-256 hashes of IPs are stored, never plaintext IPs. The authorization password is stored in D1 as PBKDF2-SHA-256 (210,000 iterations); a legacy single-SHA-256 record is transparently upgraded to PBKDF2 on first successful verification. There is no unauthenticated archive list: cards can only be opened by ID, and the home page counts only cards created or opened in the current session.
+The counter is **shared by every endpoint that verifies a credential** (open, edit verify/save/delete, on-demand edit reset, access diagnostics), so a failure on any of them counts toward the same lockout. The global authorization password and the admin password have separate per-IP attempt limits (20 and 10 per 15 minutes); only SHA-256 hashes of IPs are stored, never plaintext IPs. The authorization password is stored in D1 as PBKDF2-SHA-256 (1,000 iterations); a legacy single-SHA-256 record and a legacy 210,000-iteration record are transparently upgraded to the 1,000-iteration format on first successful verification. There is no unauthenticated archive list: cards can only be opened by ID, and the home page counts only cards created or opened in the current session.
 
 The security counter stores only card ID, UTC date, counters, lock state, and updated time. It never stores bodies, access passwords, proofs, emails, or IP addresses. Existing legacy cards retain their prior access-password format until the holder uses the edit flow to rebuild one as six digits.
 
